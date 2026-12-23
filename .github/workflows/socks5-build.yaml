@@ -1,0 +1,110 @@
+name: Build SOCKS5 fork
+
+on:
+  push:
+    branches:
+      - socks5-upstream
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  frontend:
+    name: Build frontend
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: client_v2/package-lock.json
+      - name: Build frontend
+        run: |
+          set -eu
+          npm --prefix client_v2 ci --no-audit --no-fund
+          npm --prefix client_v2 run build-prod
+      - uses: actions/upload-artifact@v7
+        with:
+          name: frontend-build
+          path: build/
+          if-no-files-found: error
+          retention-days: 7
+
+  build:
+    name: Build ${{ matrix.name }}
+    needs: frontend
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: linux_amd64, goos: linux, goarch: amd64 }
+          - { name: linux_arm64, goos: linux, goarch: arm64 }
+          - { name: linux_armv7, goos: linux, goarch: arm, goarm: '7' }
+          - { name: linux_armv6, goos: linux, goarch: arm, goarm: '6' }
+          - { name: linux_386, goos: linux, goarch: '386' }
+          - { name: linux_riscv64, goos: linux, goarch: riscv64 }
+          - { name: linux_ppc64le, goos: linux, goarch: ppc64le }
+          - { name: linux_mipsle, goos: linux, goarch: mipsle, gomips: softfloat }
+          - { name: linux_mips64le, goos: linux, goarch: mips64le, gomips: softfloat }
+          - { name: windows_amd64, goos: windows, goarch: amd64, ext: .exe }
+          - { name: windows_arm64, goos: windows, goarch: arm64, ext: .exe }
+          - { name: windows_386, goos: windows, goarch: '386', ext: .exe }
+          - { name: darwin_amd64, goos: darwin, goarch: amd64 }
+          - { name: darwin_arm64, goos: darwin, goarch: arm64 }
+          - { name: freebsd_amd64, goos: freebsd, goarch: amd64 }
+          - { name: freebsd_arm64, goos: freebsd, goarch: arm64 }
+          - { name: openbsd_amd64, goos: openbsd, goarch: amd64 }
+          - { name: openbsd_arm64, goos: openbsd, goarch: arm64 }
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v6
+        with:
+          go-version: '1.27.5'
+          cache: true
+          cache-dependency-path: go.sum
+      - uses: actions/download-artifact@v8
+        with:
+          name: frontend-build
+          path: build
+      - name: Build binary
+        env:
+          GOOS: ${{ matrix.goos }}
+          GOARCH: ${{ matrix.goarch }}
+          GOARM: ${{ matrix.goarm }}
+          GOMIPS: ${{ matrix.gomips }}
+          CHANNEL: development
+          VERSION: v0.0.0-socks5+${{ github.sha }}
+          OUT: dist/AdGuardHome_${{ matrix.name }}/AdGuardHome${{ matrix.ext }}
+        run: |
+          set -eu
+          mkdir -p "$(dirname "$OUT")"
+          sh ./scripts/make/go-build.sh
+      - name: Package
+        env:
+          NAME: ${{ matrix.name }}
+          GOOS: ${{ matrix.goos }}
+        run: |
+          set -eu
+          dir="dist/AdGuardHome_${NAME}"
+          cp README.md LICENSE.txt CHANGELOG.md "$dir/"
+          cd dist
+          if [ "$GOOS" = "windows" ] || [ "$GOOS" = "darwin" ]; then
+            zip -9 -q -r "AdGuardHome_${NAME}.zip" "AdGuardHome_${NAME}"
+          else
+            tar -czf "AdGuardHome_${NAME}.tar.gz" "AdGuardHome_${NAME}"
+          fi
+      - uses: actions/upload-artifact@v7
+        with:
+          name: AdGuardHome_${{ matrix.name }}
+          path: dist/AdGuardHome_${{ matrix.name }}.*
+          if-no-files-found: error
+          retention-days: 7
