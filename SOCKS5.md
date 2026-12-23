@@ -3,6 +3,14 @@
 本分支为 AdGuard Home 的上游 DNS 服务器增加了按条配置的 SOCKS5 代理支持，对应上游议题
 [AdGuardHome#3796](https://github.com/AdguardTeam/AdGuardHome/issues/3796)。
 
+## 版本命名
+
+本分支基于上游 `v1.0.3`（commit `7c3f460`）。作为上游补丁，发布时使用类似
+`v1.0.3-socks5` 的 tag；同一上游版本需要重新发布时可以用 `v1.0.3-socks5.1`。
+如果以后上游发布 `v1.0.4`，把本分支 rebase 到 `v1.0.4` 后使用 `v1.0.4-socks5`。
+
+非 Release 的分支构建版本为 `v1.0.3-socks5-dev+<commit>`。
+
 ## 用法
 
 在任意一个上游地址末尾追加 `<socks5://代理地址:端口>` 即可。没有后缀的上游仍然直连。
