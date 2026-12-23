@@ -85,15 +85,17 @@ go test ./upstream -run 'TestSplitSOCKS5Addr|TestAddressToUpstream_SOCKS5Unsuppo
 
 ## GitHub Actions 多架构构建
 
-`.github/workflows/socks5-build.yaml` 会在推送 `socks5-upstream` 分支、推送 `v*` 标签或
-手动触发时运行：
+`.github/workflows/socks5-build.yaml` 会在推送 `socks5-upstream` 分支、在 GitHub 上发布
+Release（`release: published`）或手动触发时运行：
 
 - 先构建一次前端，产物上传为 `frontend-build`；
 - 再用矩阵交叉编译多个目标：Linux（amd64、arm64、armv6、armv7、386、riscv64、ppc64le、
 mipsle、mips64le）、Windows（amd64、arm64、386）、macOS（amd64、arm64）、
 FreeBSD（amd64、arm64）、OpenBSD（amd64、arm64）；
 - 每个目标打包成 `AdGuardHome_<os>_<arch>.zip`（Windows/macOS）或
-  `.tar.gz`（其它系统），作为 Actions artifact 上传。
+  `.tar.gz`（其它系统），作为 Actions artifact 上传；
+- 如果是由发布 Release 触发的，构建完成后会自动把这些压缩包上传到该 Release 的
+  Assets，直接从 Release 页面下载即可。
 
 在 Actions 页面打开对应运行记录即可下载各架构压缩包。
 

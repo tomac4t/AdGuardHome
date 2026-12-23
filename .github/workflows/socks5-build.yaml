@@ -4,8 +4,9 @@ on:
   push:
     branches:
       - socks5-upstream
-    tags:
-      - 'v*'
+  release:
+    types:
+      - published
   workflow_dispatch:
 
 permissions:
@@ -75,14 +76,21 @@ jobs:
         with:
           name: frontend-build
           path: build
+      - name: Set version and channel
+        run: |
+          if [ "${{ github.event_name }}" = "release" ]; then
+            echo "VERSION=${{ github.event.release.tag_name }}" >> "$GITHUB_ENV"
+            echo "CHANNEL=release" >> "$GITHUB_ENV"
+          else
+            echo "VERSION=v0.0.0-socks5+${{ github.sha }}" >> "$GITHUB_ENV"
+            echo "CHANNEL=development" >> "$GITHUB_ENV"
+          fi
       - name: Build binary
         env:
           GOOS: ${{ matrix.goos }}
           GOARCH: ${{ matrix.goarch }}
           GOARM: ${{ matrix.goarm }}
           GOMIPS: ${{ matrix.gomips }}
-          CHANNEL: development
-          VERSION: v0.0.0-socks5+${{ github.sha }}
           OUT: dist/AdGuardHome_${{ matrix.name }}/AdGuardHome${{ matrix.ext }}
         run: |
           set -eu
@@ -108,3 +116,29 @@ jobs:
           path: dist/AdGuardHome_${{ matrix.name }}.*
           if-no-files-found: error
           retention-days: 7
+
+  release:
+    name: Upload release assets
+    if: github.event_name == 'release'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          path: artifacts
+      - name: Upload archives to release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          set -eu
+          count=$(find artifacts -type f \( -name 'AdGuardHome_*.tar.gz' -o -name 'AdGuardHome_*.zip' \) | wc -l)
+          if [ "$count" -eq 0 ]; then
+            echo "no release archives found" >&2
+            exit 1
+          fi
+          find artifacts -type f \( -name 'AdGuardHome_*.tar.gz' -o -name 'AdGuardHome_*.zip' \) -print0 \
+            | sort -z \
+            | xargs -0 -r gh release upload "$TAG" --clobber
