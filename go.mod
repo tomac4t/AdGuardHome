@@ -158,4 +158,4 @@ tool (
 // See CVE-2026-98432.
 godebug multipathtcp=0
 
-replace github.com/AdguardTeam/dnsproxy => github.com/tomac4t/dnsproxy v0.87.2-0.20261223085914-d208e481d19a
+replace github.com/AdguardTeam/dnsproxy => github.com/tomac4t/dnsproxy v0.87.2-0.20261223100500-e0c8455eec4a
